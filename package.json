@@ -1,0 +1,23 @@
+{
+  "name": "snake-and-ladder-3d",
+  "version": "1.0.0",
+  "description": "Premium AAA-quality 3D Snake & Ladder game with physics-based gameplay",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.160.0",
+    "cannon-es": "^0.20.0",
+    "gsap": "^3.12.4",
+    "howler": "^2.2.4"
+  },
+  "devDependencies": {
+    "vite": "^5.0.10"
+  },
+  "keywords": ["game", "3d", "snake-ladder", "three.js", "physics"],
+  "author": "Premium Games Studio",
+  "license": "MIT"
+}

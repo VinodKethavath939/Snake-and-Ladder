@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="description" content="Premium 3D Snake & Ladder - A reality-grade board game experience">
+    <title>Snake & Ladder | Premium 3D Experience</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            touch-action: none;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Loading Screen */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+
+        #loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loading-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(2rem, 6vw, 4rem);
+            font-weight: 300;
+            color: #d4af37;
+            letter-spacing: 0.3em;
+            margin-bottom: 3rem;
+            text-transform: uppercase;
+            animation: titleGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% { text-shadow: 0 0 20px rgba(212, 175, 55, 0.3); }
+            50% { text-shadow: 0 0 40px rgba(212, 175, 55, 0.6); }
+        }
+
+        .loading-bar-container {
+            width: min(300px, 80%);
+            height: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 1px;
+            overflow: hidden;
+        }
+
+        .loading-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #d4af37, #f4d03f);
+            border-radius: 1px;
+            transition: width 0.3s ease;
+        }
+
+        .loading-text {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 1.5rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        /* UI Overlay */
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Glass Panel Styles */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        /* Player Info Panel */
+        .player-panel {
+            position: absolute;
+            padding: 12px 20px;
+            pointer-events: auto;
+            min-width: 140px;
+            opacity: 0;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .player-panel.visible {
+            opacity: 1;
+        }
+
+        .player-panel.current-turn {
+            transform: scale(1.05);
+            box-shadow: 
+                0 8px 32px rgba(212, 175, 55, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        /* Position panels in corners */
+        #player1-panel { top: 20px; left: 20px; }
+        #player2-panel { top: 20px; right: 20px; }
+        #player3-panel { bottom: 100px; left: 20px; }
+        #player4-panel { bottom: 100px; right: 20px; }
+
+        .player-name {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 8px;
+        }
+
+        .player-position {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 0.1em;
+        }
+
+        .player-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .player-indicator.active {
+            animation: indicatorPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes indicatorPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 0.7; }
+        }
+
+        /* Dice Roll Button */
+        #roll-button {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 20px 60px;
+            pointer-events: auto;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        #roll-button.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #roll-button:hover {
+            transform: translateX(-50%) translateY(-2px);
+            box-shadow: 
+                0 12px 40px rgba(212, 175, 55, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        #roll-button:active {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        #roll-button span {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #d4af37;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        #roll-button.disabled {
+            pointer-events: none;
+            opacity: 0.3;
+        }
+
+        /* Turn Indicator */
+        #turn-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -400%);
+            padding: 10px 30px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        #turn-indicator.visible {
+            opacity: 1;
+        }
+
+        #turn-indicator span {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1rem;
+            color: #d4af37;
+            letter-spacing: 0.15em;
+        }
+
+        /* Dice Result Display */
+        #dice-result {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 8rem;
+            font-weight: 300;
+            color: #d4af37;
+            opacity: 0;
+            text-shadow: 0 0 60px rgba(212, 175, 55, 0.5);
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+
+        #dice-result.visible {
+            opacity: 1;
+        }
+
+        /* Message Display */
+        #message-display {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 32px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        #message-display.visible {
+            opacity: 1;
+        }
+
+        #message-display span {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 0.1em;
+        }
+
+        /* Victory Screen */
+        #victory-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 500;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #victory-screen.visible {
+            opacity: 1;
+            visibility: visible;
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        .victory-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(3rem, 10vw, 6rem);
+            font-weight: 300;
+            color: #d4af37;
+            letter-spacing: 0.2em;
+            margin-bottom: 1rem;
+            transform: translateY(30px);
+            opacity: 0;
+            transition: all 1s ease 0.5s;
+        }
+
+        #victory-screen.visible .victory-title {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .victory-subtitle {
+            font-size: 1rem;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            transform: translateY(20px);
+            opacity: 0;
+            transition: all 1s ease 0.8s;
+        }
+
+        #victory-screen.visible .victory-subtitle {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        #play-again {
+            margin-top: 3rem;
+            padding: 16px 48px;
+            cursor: pointer;
+            pointer-events: auto;
+            transform: translateY(20px);
+            opacity: 0;
+            transition: all 0.5s ease 1.2s;
+        }
+
+        #victory-screen.visible #play-again {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        #play-again span {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1rem;
+            color: #d4af37;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        /* Start Screen */
+        #start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+
+        #start-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .start-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(2.5rem, 8vw, 5rem);
+            font-weight: 300;
+            color: #d4af37;
+            letter-spacing: 0.2em;
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+
+        .start-subtitle {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 0.4em;
+            text-transform: uppercase;
+            margin-bottom: 2rem;
+        }
+
+        /* Player Count Selection */
+        .player-selection {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .selection-label {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+        }
+
+        .player-count-options {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .player-count-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            border: 2px solid rgba(212, 175, 55, 0.3);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .player-count-btn span {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .player-count-btn:hover {
+            border-color: rgba(212, 175, 55, 0.6);
+            transform: scale(1.1);
+        }
+
+        .player-count-btn.selected {
+            border-color: #d4af37;
+            background: rgba(212, 175, 55, 0.2);
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+        }
+
+        .player-count-btn.selected span {
+            color: #d4af37;
+        }
+
+        #start-button {
+            padding: 20px 80px;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: all 0.3s ease;
+        }
+
+        #start-button:hover {
+            transform: translateY(-2px);
+        }
+
+        #start-button span {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            color: #d4af37;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+        }
+
+        /* Touch Feedback */
+        .touch-ripple {
+            position: fixed;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(212, 175, 55, 0.3) 0%, transparent 70%);
+            pointer-events: none;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 9999;
+        }
+
+        .touch-ripple.animate {
+            animation: rippleEffect 0.6s ease-out forwards;
+        }
+
+        @keyframes rippleEffect {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+        }
+
+        /* Mobile Optimizations */
+        @media (max-width: 768px) {
+            .player-panel {
+                padding: 12px 16px;
+                min-width: 100px;
+            }
+
+            #player1-panel { top: 10px; left: 10px; }
+            #player2-panel { top: 10px; right: 10px; }
+            #player3-panel { bottom: 90px; left: 10px; }
+            #player4-panel { bottom: 90px; right: 10px; }
+
+            .player-name {
+                font-size: 0.8rem;
+            }
+
+            .player-count-btn {
+                width: 50px;
+                height: 50px;
+            }
+
+            #roll-button {
+                bottom: 30px;
+                padding: 16px 40px;
+            }
+
+            #roll-button span {
+                font-size: 1rem;
+            }
+
+            #turn-indicator {
+                transform: translate(-50%, -350%);
+            }
+        }
+
+        /* Reduced Motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="canvas-container"></div>
+        
+        <!-- Loading Screen -->
+        <div id="loading-screen">
+            <h1 class="loading-title">Snake & Ladder</h1>
+            <div class="loading-bar-container">
+                <div class="loading-bar" id="loading-bar"></div>
+            </div>
+            <p class="loading-text" id="loading-text">Preparing experience...</p>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="hidden">
+            <h1 class="start-title">Snake & Ladder</h1>
+            <p class="start-subtitle">A Premium 3D Experience</p>
+            
+            <!-- Player Count Selection -->
+            <div class="player-selection">
+                <div class="selection-label">Select Players</div>
+                <div class="player-count-options">
+                    <div id="player-count-2" class="player-count-btn glass-panel selected">
+                        <span>2</span>
+                    </div>
+                    <div id="player-count-3" class="player-count-btn glass-panel">
+                        <span>3</span>
+                    </div>
+                    <div id="player-count-4" class="player-count-btn glass-panel">
+                        <span>4</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="start-button" class="glass-panel">
+                <span>Begin Journey</span>
+            </div>
+        </div>
+
+        <!-- UI Overlay -->
+        <div id="ui-overlay">
+            <!-- Player 1 Panel (Red) -->
+            <div class="player-panel glass-panel" id="player1-panel">
+                <div class="player-indicator" style="background: #e74c3c;"></div>
+                <div class="player-name">Player One</div>
+                <div class="player-position">Position: <span id="p1-position">1</span></div>
+            </div>
+
+            <!-- Player 2 Panel (Blue) -->
+            <div class="player-panel glass-panel" id="player2-panel">
+                <div class="player-indicator" style="background: #3498db;"></div>
+                <div class="player-name">Player Two</div>
+                <div class="player-position">Position: <span id="p2-position">1</span></div>
+            </div>
+
+            <!-- Player 3 Panel (Green) -->
+            <div class="player-panel glass-panel" id="player3-panel">
+                <div class="player-indicator" style="background: #2ecc71;"></div>
+                <div class="player-name">Player Three</div>
+                <div class="player-position">Position: <span id="p3-position">1</span></div>
+            </div>
+
+            <!-- Player 4 Panel (Orange) -->
+            <div class="player-panel glass-panel" id="player4-panel">
+                <div class="player-indicator" style="background: #f39c12;"></div>
+                <div class="player-name">Player Four</div>
+                <div class="player-position">Position: <span id="p4-position">1</span></div>
+            </div>
+
+            <!-- Turn Indicator -->
+            <div id="turn-indicator" class="glass-panel">
+                <span id="turn-text">Player One's Turn</span>
+            </div>
+
+            <!-- Dice Roll Button -->
+            <div id="roll-button" class="glass-panel">
+                <span>Roll Dice</span>
+            </div>
+
+            <!-- Dice Result -->
+            <div id="dice-result"></div>
+
+            <!-- Message Display -->
+            <div id="message-display" class="glass-panel">
+                <span id="message-text"></span>
+            </div>
+        </div>
+
+        <!-- Victory Screen -->
+        <div id="victory-screen">
+            <h1 class="victory-title" id="winner-name">Victory</h1>
+            <p class="victory-subtitle">Has Conquered The Board</p>
+            <div id="play-again" class="glass-panel">
+                <span>Play Again</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>
